@@ -874,7 +874,7 @@
       <div class="panel">
         <div class="toolbar">
           <button class="icon-btn on" id="sfxBtn" title="Звуки (M)">🔊 SFX</button>
-          <button class="icon-btn" id="musicBtn" title="Музыка (B)">🎵 Music</button>
+          <button class="icon-btn on" id="musicBtn" title="Музыка — Коробейники (B)">🎵 Music</button>
           <button class="icon-btn" id="restartBtn" style="grid-column: 1 / -1;" title="Заново (R)">↻ Restart (R)</button>
         </div>
       </div>
@@ -1007,33 +1007,108 @@
 
     const KICKS_180 = [[0, 0], [0, -1], [1, -1], [-1, -1], [0, 1], [1, 0], [-1, 0]];
 
-    // ==================== WEB AUDIO SYNTH ====================
+    // ==================== WEB AUDIO SYNTH (Authentic Korobeiniki / Type-A) ====================
     class SoundEngine {
       constructor() {
         this.ctx = null;
+        this.musicFilter = null;
         this.sfxEnabled = true;
-        this.musicEnabled = false;
+        this.musicEnabled = true;
         this.musicTimer = null;
         this.musicStep = 0;
-        // Classic upbeat Korobeiniki-inspired melody in MIDI notes (0 = rest)
-        this.melody = [
-          76, 0, 71, 72, 74, 0, 72, 71, 69, 0, 69, 72, 76, 0, 74, 72,
-          71, 0, 71, 72, 74, 0, 76, 0, 72, 0, 69, 0, 69, 0, 0, 0,
-          0, 74, 0, 77, 81, 0, 79, 77, 76, 0, 0, 72, 76, 0, 74, 72,
-          71, 0, 71, 72, 74, 0, 76, 0, 72, 0, 69, 0, 69, 0, 0, 0
+        this.nextNoteTime = 0;
+
+        // Full Game Boy Tetris Type-A (Korobeiniki): A + A + B (192 eighth-note steps)
+        const expand = (seq) => {
+          const out = [];
+          for (const [midi, len] of seq) {
+            out.push(midi ? { midi, len } : null);
+            for (let i = 1; i < len; i++) out.push(null);
+          }
+          return out;
+        };
+
+        const leadA = [
+          // Bar 1-4
+          [76,2],[71,1],[72,1],[74,2],[72,1],[71,1],
+          [69,2],[69,1],[72,1],[76,2],[74,1],[72,1],
+          [71,3],[72,1],[74,2],[76,2],
+          [72,2],[69,2],[69,2],[0,2],
+          // Bar 5-8
+          [0,1],[74,2],[77,1],[81,2],[79,1],[77,1],
+          [76,3],[72,1],[76,2],[74,1],[72,1],
+          [71,2],[71,1],[72,1],[74,2],[76,2],
+          [72,2],[69,2],[69,2],[0,2]
         ];
-        this.bass = [
-          52, 64, 52, 64, 52, 64, 52, 64, 45, 57, 45, 57, 45, 57, 45, 57,
-          56, 64, 56, 64, 52, 64, 52, 64, 45, 57, 45, 57, 45, 57, 47, 52,
-          50, 62, 50, 62, 50, 62, 50, 62, 48, 60, 48, 60, 48, 60, 48, 60,
-          52, 64, 52, 64, 56, 64, 56, 64, 45, 57, 45, 57, 45, 52, 45, 0
+        const leadB = [
+          [76,4],[72,4],
+          [74,4],[71,4],
+          [72,4],[69,4],
+          [68,4],[71,4],
+          [76,4],[72,4],
+          [74,4],[71,4],
+          [72,2],[76,2],[81,4],
+          [80,6],[0,2]
         ];
+
+        const harmA = [
+          [71,2],[68,1],[69,1],[71,2],[69,1],[68,1],
+          [64,2],[64,1],[69,1],[72,2],[71,1],[69,1],
+          [68,3],[69,1],[71,2],[68,2],
+          [69,2],[64,2],[64,2],[0,2],
+          [0,1],[69,2],[74,1],[77,2],[76,1],[74,1],
+          [72,3],[69,1],[72,2],[71,1],[69,1],
+          [68,2],[68,1],[69,1],[71,2],[68,2],
+          [69,2],[64,2],[64,2],[0,2]
+        ];
+        const harmB = [
+          [72,4],[69,4],
+          [71,4],[68,4],
+          [69,4],[64,4],
+          [64,4],[68,4],
+          [72,4],[69,4],
+          [71,4],[68,4],
+          [69,2],[72,2],[76,4],
+          [76,6],[0,2]
+        ];
+
+        const bassA = [
+          40,52,40,52,40,52,40,52,
+          45,57,45,57,45,57,45,57,
+          44,52,44,52,40,52,40,52,
+          45,52,45,52,45,47,48,50,
+          50,57,50,57,50,57,50,53,
+          48,60,48,60,45,57,45,57,
+          44,52,44,52,40,52,44,47,
+          45,52,45,52,45,52,45,0
+        ];
+        const bassB = [
+          45,52,45,52,45,52,45,52,
+          44,52,44,52,44,52,44,52,
+          45,52,45,52,45,52,45,52,
+          40,52,44,52,47,52,44,52,
+          45,52,45,52,45,52,45,52,
+          44,52,44,52,44,52,44,52,
+          45,52,48,52,57,52,48,52,
+          40,52,44,52,47,52,52,0
+        ];
+
+        this.leadTrack = expand([...leadA, ...leadA, ...leadB]);
+        this.harmTrack = expand([...harmA, ...harmA, ...harmB]);
+        this.bassTrack = [...bassA, ...bassA, ...bassB];
+        this.totalSteps = this.leadTrack.length; // 192
       }
 
       unlock() {
         if (!this.ctx) {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) this.ctx = new AC();
+          if (AC) {
+            this.ctx = new AC();
+            this.musicFilter = this.ctx.createBiquadFilter();
+            this.musicFilter.type = 'lowpass';
+            this.musicFilter.frequency.value = 2600;
+            this.musicFilter.connect(this.ctx.destination);
+          }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume().catch(() => {});
@@ -1107,40 +1182,65 @@
         this.stopMusic();
         if (!this.musicEnabled) return;
         this.unlock();
-        const tick = () => {
-          if (!this.musicEnabled) return;
-          if (this.ctx && this.ctx.state === 'running' && state === 'playing') {
-            const note = this.melody[this.musicStep % this.melody.length];
-            const bNote = this.bass[this.musicStep % this.bass.length];
-            const now = this.ctx.currentTime;
-            if (note) this._musicNote(this.midiToFreq(note), 0.14, 'square', 0.022, now);
-            if (bNote) this._musicNote(this.midiToFreq(bNote), 0.12, 'triangle', 0.03, now);
+        this.nextNoteTime = this.ctx ? this.ctx.currentTime + 0.04 : 0;
+
+        this.musicTimer = setInterval(() => {
+          if (!this.musicEnabled || !this.ctx) return;
+          if (this.ctx.state !== 'running' || state !== 'playing') {
+            this.nextNoteTime = this.ctx.currentTime + 0.05;
+            return;
+          }
+
+          const lvl = levelGetter();
+          const baseBpm = Math.min(182, 138 + (lvl - 1) * 3.5 + (dangerLevel ? 14 : 0));
+          const stepSec = 60 / baseBpm / 2; // 1 eighth note
+
+          if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
+            this.nextNoteTime = this.ctx.currentTime + 0.02;
+          }
+
+          while (this.nextNoteTime < this.ctx.currentTime + 0.12) {
+            const idx = this.musicStep % this.totalSteps;
+            const lead = this.leadTrack[idx];
+            const harm = this.harmTrack[idx];
+            const bassMidi = this.bassTrack[idx];
+
+            if (lead) {
+              this._musicNote(this.midiToFreq(lead.midi), lead.len * stepSec * 0.9, 'square', 0.032, this.nextNoteTime);
+            }
+            if (harm) {
+              this._musicNote(this.midiToFreq(harm.midi), harm.len * stepSec * 0.86, 'square', 0.014, this.nextNoteTime);
+            }
+            if (bassMidi) {
+              this._musicNote(this.midiToFreq(bassMidi), stepSec * 0.82, 'triangle', 0.048, this.nextNoteTime);
+            }
+
+            this.nextNoteTime += stepSec;
             this.musicStep++;
           }
-          const lvl = levelGetter();
-          const stepMs = Math.max(108, 162 - (lvl - 1) * 4);
-          this.musicTimer = setTimeout(tick, stepMs);
-        };
-        tick();
+        }, 25);
       }
 
-      _musicNote(freq, dur, type, vol, now) {
+      _musicNote(freq, dur, type, vol, startTime) {
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.frequency.setValueAtTime(freq, startTime);
+        const attack = 0.008;
+        const release = Math.min(0.04, dur * 0.25);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(vol, startTime + attack);
+        gain.gain.setValueAtTime(vol * 0.88, Math.max(startTime + attack, startTime + dur - release));
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + dur + 0.01);
+        gain.connect(this.musicFilter || this.ctx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + dur + 0.015);
       }
 
       stopMusic() {
         if (this.musicTimer) {
-          clearTimeout(this.musicTimer);
+          clearInterval(this.musicTimer);
           this.musicTimer = null;
         }
       }
@@ -1913,6 +2013,7 @@
       updatePauseUI();
       updateHud();
 
+      sound.musicStep = 0;
       if (sound.musicEnabled) sound.startMusic(() => level);
     }
 
@@ -2539,6 +2640,7 @@
     function toggleMusic() {
       sound.musicEnabled = !sound.musicEnabled;
       musicBtn.classList.toggle('on', sound.musicEnabled);
+      musicBtn.textContent = sound.musicEnabled ? '🎵 Music' : '🔇 Music';
       if (sound.musicEnabled) {
         sound.startMusic(() => level);
       } else {
