@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TETRIS</title>
+  <title>TETORIS</title>
   <style>
     :root {
       --bg-0: #070912;
@@ -844,7 +844,7 @@
           <canvas id="board"></canvas>
           <div class="overlay visible" id="overlay">
             <div class="pause-emblem" id="pauseEmblem">⏸</div>
-            <h1 class="overlay-title" id="overlayTitle">TETRIS</h1>
+            <h1 class="overlay-title" id="overlayTitle">TETORIS</h1>
             <p class="overlay-subtitle" id="overlaySub">Space / Enter — играть</p>
             <span class="new-record-badge" id="recordBadge">NEW RECORD</span>
             <div class="overlay-stats hidden" id="overlayStats">
@@ -1018,7 +1018,7 @@
         this.musicStep = 0;
         this.nextNoteTime = 0;
 
-        // Full Game Boy Tetris Type-A (Korobeiniki): A + A + B (192 eighth-note steps)
+        // Full folk Korobeiniki melody: A + A + B (192 eighth-note steps)
         const expand = (seq) => {
           const out = [];
           for (const [midi, len] of seq) {
@@ -1819,7 +1819,7 @@
         else if (count === 3) { basePoints = 500; label = 'TRIPLE!'; color = '#22c55e'; }
         else if (count === 4) {
           basePoints = 800;
-          label = 'TETRIS!';
+          label = 'TETORIS!';
           color = '#facc15';
           isDifficult = true;
         }
@@ -2085,7 +2085,7 @@
         updatePauseUI();
         updateHud();
         const sub = mode === 'sprint' ? 'Очисти 40 линий на скорость' : mode === 'ultra' ? 'Максимум очков за 2 минуты' : 'Space / Enter — играть';
-        showOverlay('TETRIS', sub, 'PLAY', false, false, false);
+        showOverlay('TETORIS', sub, 'PLAY', false, false, false);
       }
     }
 
@@ -2349,7 +2349,7 @@
         ctx.restore();
       }
 
-      // Subtle flash on Tetris / Perfect Clear
+      // Subtle flash on 4-line / Perfect Clear
       if (boardFlash > 0) {
         ctx.fillStyle = `rgba(255, 255, 255, ${boardFlash})`;
         ctx.fillRect(0, 0, w, h);
